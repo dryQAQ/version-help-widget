@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux · Qt ${{ matrix.qt }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        qt: [5, 6]
+
+    env:
+      QT_QPA_PLATFORM: offscreen
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt ${{ matrix.qt }} development files
+        run: |
+          sudo apt-get update
+          if [ "${{ matrix.qt }}" = "5" ]; then
+            sudo apt-get install -y qtbase5-dev qtbase5-dev-tools
+          else
+            sudo apt-get install -y qt6-base-dev qt6-base-dev-tools
+          fi
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build (library tests + demo)
+        run: cmake --build build --parallel
+
+      - name: Run unit tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Install and consume exported package
+        run: |
+          cmake --install build --prefix "$PWD/install"
+          cmake -S tests/consumer -B build-consumer -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$PWD/install"
+          cmake --build build-consumer --parallel
+          ./build-consumer/version_help_widget_consumer
+
+  windows:
+    name: Windows · Qt 6 · MSVC
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.0'
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build (library tests + demo)
+        run: cmake --build build --config Release --parallel
+
+      - name: Run unit tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Install and consume exported package
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          cmake --install build --config Release --prefix "$env:GITHUB_WORKSPACE/install"
+          cmake -S tests/consumer -B build-consumer -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$env:GITHUB_WORKSPACE/install"
+          cmake --build build-consumer --config Release --parallel
+          & "$env:GITHUB_WORKSPACE/build-consumer/Release/version_help_widget_consumer.exe"
