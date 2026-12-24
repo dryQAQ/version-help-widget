@@ -22,7 +22,7 @@ jobs:
       QT_QPA_PLATFORM: offscreen
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Qt ${{ matrix.qt }} development files
         run: |
@@ -54,7 +54,7 @@ jobs:
     name: Windows · Qt 6 · MSVC
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Qt 6
         uses: jurplel/install-qt-action@v4
